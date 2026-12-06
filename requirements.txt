@@ -1,0 +1,7 @@
+# Planned dependencies. Record tested versions once the experiments are runnable.
+torch
+torchvision
+numpy
+scikit-learn
+matplotlib
+scikit-image
