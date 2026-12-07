@@ -2,7 +2,7 @@
 
 这是一个四人协作的机器学习课程项目。项目使用 Fashion-MNIST 和轻量 CNN，比较不同自监督任务学到的图像表征，并检验渐进式掩码能否改善少标签分类表现。课程提交截止时间为 **2027 年 1 月 10 日 23:59:59**（按课程实施方案）。
 
-**当前进度**　已建立目录、模块占位、命令入口和初始配置。数据处理、模型、训练、评估及报告均待组内实现。入口目前支持 `--help`，执行任务会提示待实现。
+**当前进度**　仓库已建立项目骨架。成员 4 已实现线性分类头、冻结编码器评价、测试预测导出和图表。随机基线等成员 1 的共享编码器和划分文件对接后即可运行。评价预训练方法还需要成员 2、3 提供权重。
 
 ## 研究问题
 
@@ -51,14 +51,14 @@
 
 ## 四人分工
 
-成员编号沿用课程实施方案，姓名由组内填写。每位成员负责自己的核心代码、实验记录、结果和报告初稿。
+每位成员负责自己的核心代码、实验记录、结果和报告初稿。
 
 | 成员 | 职责 | 代码与后续交付 |
 | --- | --- | --- |
-| 成员 1（姓名待填） | 公共框架、数据处理、编码器、监督基线和集成 | `prepare_data.py`、`utils/dataset.py`、`models/encoder.py`、`train_supervised.py` 和公共配置；交付固定划分、B5 结果及数据与环境说明 |
-| 成员 2（姓名待填） | AE、DAE、固定掩码 Masked AE 和重建实验 | `models/decoder.py`、`models/autoencoder.py`、`utils/corruption.py` 和预训练重建分支；交付 B1–B3 编码器权重、重建图和指标 |
-| 成员 3（姓名待填） | 旋转预测、渐进式掩码和固定 25% 消融训练 | `models/rotation.py`、`utils/mask_scheduler.py` 和对应预训练分支；交付 B4、M1 及消融权重、掩码曲线和耗时记录 |
-| 成员 4（姓名待填） | 线性评估、指标、可视化和报告整合 | `models/classifier.py`、`linear_probe.py`、`evaluate.py`、`utils/metrics.py`、`utils/visualize.py`；交付 B0 和自监督方法的分类结果、预测 CSV、对比图与汇总表 |
+| 成员 1 · wyy | 公共框架、数据处理、编码器、监督基线和集成 | `prepare_data.py`、`utils/dataset.py`、`models/encoder.py`、`train_supervised.py` 和公共配置；交付固定划分、B5 结果及数据与环境说明 |
+| 成员 2 · yx | AE、DAE、固定掩码 Masked AE 和重建实验 | `models/decoder.py`、`models/autoencoder.py`、`utils/corruption.py` 和预训练重建分支；交付 B1–B3 编码器权重、重建图和指标 |
+| 成员 3 · yds | 旋转预测、渐进式掩码和固定 25% 消融训练 | `models/rotation.py`、`utils/mask_scheduler.py` 和对应预训练分支；交付 B4、M1 及消融权重、掩码曲线和耗时记录 |
+| 成员 4 · tfl | 线性评估、指标、可视化和报告整合 | `models/classifier.py`、`linear_probe.py`、`evaluate.py`、`utils/evaluation.py`、`utils/metrics.py`、`utils/visualize.py`；交付 B0 和自监督方法的分类结果、预测 CSV、对比图与汇总表 |
 
 ### 模块交接
 
@@ -69,7 +69,8 @@
 | `make_mask(x, ratio, generator)` | 成员 2 提供给成员 3。返回 `masked_x` 和 `mask`，两者与输入同形，`mask = 1` 表示遮挡。 |
 | `rotate_batch(x, generator)` | 成员 3 提供。返回旋转图像和形状为 `[B]` 的角度类别标签。 |
 | `mask_ratio(epoch, total_epochs, config)` | 成员 3 提供。返回指定轮的掩码比例，轮次从 0 开始。 |
-| 编码器权重 | 成员 1–3 按统一格式交付。计划使用 PyTorch `state_dict`，记录 `encoder_state_dict`、`method`、`seed`、`config`、`epoch`，由成员 4 加载。 |
+| 编码器权重 | 成员 2、3 用 PyTorch 字典交付预训练权重，包含 `encoder_state_dict`、`method`、`seed`、`config` 和 `epoch`。成员 4 可用 `--encoder-checkpoint` 指定文件。 |
+| 监督基线权重 | 成员 1 使用共享的 `Classifier` 类，提交含 `encoder_state_dict`、`classifier_state_dict`、`method: supervised`、`seed`、`label_ratio` 和 `train_seconds` 的权重字典。 |
 | 下游评价 | 成员 4 按固定划分、标签比例和种子产出预测及指标，与成员 1 共同维护评价配置。预测记录 `sample_id`、`true_label`、`pred_label`。 |
 
 ## 在个人电脑上运行
@@ -91,17 +92,31 @@
 
 ### 安装与联调
 
-Windows 组员可在项目根目录创建独立的 Python 3.13 环境并安装 CPU 版依赖。其他系统或使用 GPU 的组员可通过 [PyTorch 官方安装页](https://pytorch.org/get-started/locally/) 选择对应版本。
+组员可按各自电脑选择 CPU 版或 GPU 版 PyTorch。Windows 组员可在项目根目录用兼容的 Python 创建独立环境，例如 Python 3.13。
 
 ```powershell
 python --version
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -c "import torch, torchvision, skimage; print(torch.__version__, torchvision.__version__, torch.ones(1).device)"
 ```
 
-联调先用少量样本跑 1 轮，确认数据、权重和线性评估可以衔接。正式对比先做种子 42，同一组对照保持相同的数据划分、标签子集和训练预算。线性评估阶段可以复用同一编码器提取的特征，减少不同标签预算之间的重复计算。多种子复跑优先安排固定 40% 与渐进式掩码的对照。
+**CPU 版。** 在 Windows PowerShell 中安装 CPU 版 PyTorch 和 TorchVision。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+```
+
+**GPU 版。** 在 PyTorch 官方安装页选择实际系统和 GPU 对应的选项，例如受支持的 NVIDIA 显卡选择 CUDA。用项目虚拟环境的 Python 执行页面给出的安装命令。在 Windows PowerShell 可将命令开头的 `pip` 或 `pip3` 换成 `.\.venv\Scripts\python.exe -m pip`。[PyTorch 官方安装页](https://pytorch.org/get-started/locally/)
+
+装好所选版本后，再安装项目依赖并自检。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -c "import torch, torchvision; print(torch.__version__, torchvision.__version__); print('GPU available:', torch.cuda.is_available())"
+```
+
+CPU 环境显示 `GPU available: False` 是预期结果。支持的 GPU 版环境显示 `True` 时，可给线性评估和测试入口传 `--device cuda`。默认使用 CPU。`--help` 可以查看参数。
+
+联调先用少量样本跑 1 轮，确认数据、权重和线性评估可以衔接。正式对比先做种子 42，同一组对照保持相同的数据划分、标签子集和训练预算。线性评估在一次运行中提取一次冻结特征，后续训练轮复用这些特征。多种子复跑优先安排固定 40% 与渐进式掩码的对照。
 
 ## 命令入口
 
@@ -115,12 +130,37 @@ python linear_probe.py --help
 python evaluate.py --help
 ```
 
-各模块接通后，先用 AE 验证数据准备 → 预训练 → 权重保存 → 线性分类 → 测试评价的流程。运行时使用相对于项目根目录的路径。需要共享的数据及划分索引、模型权重、预测、日志和图表可随代码提交，最终按课程要求整理提交包。
+各模块接通后，先用 AE 验证数据准备 → 预训练 → 权重保存 → 线性分类 → 测试评价的流程。以下命令默认在项目根目录运行。需要共享的数据及划分索引、模型权重、预测、日志和图表可随代码提交，最终按课程要求整理提交包。
+
+### 成员 4 线性评估
+
+可运行 `python -m unittest discover -s tests`，用合成图像检查冻结权重、预测导出和汇总。
+
+准备 torchvision 格式的 Fashion-MNIST，以及成员 1 提供的共享划分 JSON。默认读取 `data/splits/seed-42.json`，也可传 `--split-file`。JSON 使用 `validation_indices` 和 `label_indices`，索引均指向官方训练集。下面仅示例字段格式。
+
+```json
+{
+  "validation_indices": [9, 10],
+  "label_indices": {"0.01": [0, 1], "0.1": [0, 1, 2, 3]}
+}
+```
+
+共享编码器和划分接通后，先跑随机编码器 B0 的线性头和验证集。
+
+```powershell
+python linear_probe.py --method random --label-ratio 0.01 --seed 42
+python evaluate.py --method random --label-ratio 0.01 --seed 42 --split validation
+```
+
+换成预训练方法时使用其 `--method` 并传入 `--encoder-checkpoint`。固定 25% 消融使用 `--method masked_ae`，训练和测试均传同一份把 `pretrain.mask.fixed_ratio` 设为 `0.25` 的 `--config`，并使用 `--label-ratio 0.1`。成员 1 的监督权重可通过 `evaluate.py --method supervised --label-ratio 0.1 --checkpoint <文件>` 评价。
+
+线性评估按验证 Accuracy 保存最佳分类头和编码器权重。确定配置后运行 `evaluate.py --split test` 并带上相同的方法、标签比例和种子。评价会导出预测 CSV 和混淆矩阵。测试结果写入 `results/summary.csv`，同一实验复跑会更新原行。固定 25%、固定 40% 和渐进掩码三条测试结果齐全后生成消融图。`train_seconds` 记录分类训练用时，线性评估计入训练和验证特征提取。自监督预训练耗时另见对应日志。
 
 ## 进度与贡献记录
 
 - [x] 建立项目骨架、初始配置与分工表。
-- [ ] 确认成员姓名及接口，跑通 AE 的端到端流程。
+- [x] 确认四人分工并实现成员 4 的线性评估与结果导出。
+- [ ] 联调共享数据与权重接口，跑通 AE 的端到端流程。
 - [ ] 完成四种基础预训练方法和监督基线。
 - [ ] 完成主实验、渐进式掩码与比例消融。
 - [ ] 复核测试结果，汇总报告并整理提交材料。
