@@ -158,6 +158,28 @@ python evaluate.py --method random --label-ratio 0.01 --seed 42 --split validati
 
 ## 进度与贡献记录
 
+### 成员 2 模块进度
+
+已实现解码器 `Decoder`、支持注入编码器的 `Autoencoder`、高斯噪声
+`add_gaussian_noise`、块遮挡 `make_mask` 和 `reconstruction_loss`。
+AE/DAE 使用全图 MSE；Masked AE 传入掩码后仅对遮挡像素求均值。
+这些模块暂按 `[0, 1]` 图像范围实现，解码器输出使用 Sigmoid，噪声后裁剪到该范围；
+成员 1 接入数据时需共同确认预处理约定。
+
+遮挡在每张图上随机选取不重复的完整块，以最接近的整数块数实现比例
+（半整数向上取整）。28×28 图像共有 49 个 4×4 块，40% 对应 20 块，
+实际比例为 20/49；日志应记录 `mask.mean()`。零掩码损失返回可求导的零。
+显式传入 `torch.Generator` 可以复现扰动，不修改原始图片。
+
+运行 `python -m unittest discover -s tests -p test_reconstruction.py`，
+可用合成图片和测试编码器检查三种重建方法的梯度、块遮挡、噪声及损失。
+测试编码器仅用于测试，不用于正式实验。
+
+待成员 1 交付共享编码器、数据加载和固定划分后，再对接
+`train_pretrain.py` 的训练分支、权重保存、重建图与正式 B1–B3 实验。
+当前默认 `Autoencoder()` 仍依赖尚未实现的共享 `Encoder`，不能直接正式训练。
+成员 3 可先复用 `make_mask`；共同训练入口尚需协调。
+
 - [x] 建立项目骨架、初始配置与分工表。
 - [x] 确认四人分工并实现成员 4 的线性评估与结果导出。
 - [ ] 联调共享数据与权重接口，跑通 AE 的端到端流程。
