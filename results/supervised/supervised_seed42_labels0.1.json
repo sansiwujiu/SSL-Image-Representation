@@ -5,7 +5,7 @@
   "mask_ratio": "",
   "accuracy": 0.8396,
   "macro_f1": 0.8298,
-  "train_seconds": 103.11,
+  "train_seconds": 92.13,
   "epochs": 10,
   "batch_size": 128,
   "lr": 0.001,
