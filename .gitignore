@@ -10,3 +10,15 @@ __pycache__/
 .DS_Store
 Thumbs.db
 ~$*.docx
+
+# 数据：只提交压缩的原始文件与划分索引，解压产物和导出包本地生成
+data/FashionMNIST/raw/*-ubyte
+data/processed/*.npz
+data/processed/dataset_info.json
+
+# 运行日志：目录结构入库，单次运行的日志文件不入库
+results/logs/*.log
+
+# 模型权重：体积大且可由脚本重跑，不入库
+checkpoints/*.pt
+results/logs/*.txt
