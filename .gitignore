@@ -10,3 +10,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 ~$*.docx
+
+# 数据：只提交压缩的原始文件与划分索引，解压产物和导出包本地生成
+data/FashionMNIST/raw/*-ubyte
+data/processed/*.npz
