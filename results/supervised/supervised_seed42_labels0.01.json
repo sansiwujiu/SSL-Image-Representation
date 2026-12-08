@@ -1,0 +1,18 @@
+{
+  "method": "supervised",
+  "seed": 42,
+  "label_ratio": 0.01,
+  "mask_ratio": "",
+  "accuracy": 0.7604,
+  "macro_f1": 0.7554,
+  "train_seconds": 48.91,
+  "epochs": 10,
+  "batch_size": 128,
+  "lr": 0.001,
+  "optimizer": "adam",
+  "device": "cpu",
+  "best_val_accuracy": 0.7698,
+  "val_accuracy": 0.7698,
+  "val_macro_f1": 0.765,
+  "checkpoint": "checkpoints/supervised_seed42_labels0.01.pt"
+}

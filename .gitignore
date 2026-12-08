@@ -18,3 +18,6 @@ data/processed/dataset_info.json
 
 # 运行日志：目录结构入库，单次运行的日志文件不入库
 results/logs/*.log
+
+# 模型权重：体积大且可由脚本重跑，不入库
+checkpoints/*.pt
