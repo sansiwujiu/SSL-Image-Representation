@@ -3,7 +3,7 @@
 这是一个四人协作的机器学习课程项目。项目使用 Fashion-MNIST 和轻量 CNN，比较不同自监督任务学到的图像表征，并检验渐进式掩码能否改善少标签分类表现。课程提交截止时间为 **2027 年 1 月 10 日 23:59:59**（按课程实施方案）。
 
 **当前进度**　仓库已建立项目骨架。成员 1 已交付共享编码器、固定划分、公共种子与日志、监督基线（B5），
-成员 4 已实现线性分类头、冻结编码器评价、测试预测导出和图表，随机基线 B0 与监督基线 B5 的评价链路已跑通。
+成员 4 已实现线性分类头、冻结编码器评价、测试预测导出和图表，随机基线 B0 与监督基线 B5 均已完成种子 42 的两档标签评估。
 成员 2 的重建模块可直接使用共享编码器；成员 3 的 `rotate_batch`、`mask_ratio` 仍为占位，
 接入 `train_pretrain.py` 的方法分支后即可开始 B1–B4 与 M1 的正式训练。
 
@@ -134,7 +134,9 @@ python linear_probe.py --help
 python evaluate.py --help
 ```
 
-各模块接通后，先用 AE 验证数据准备 → 预训练 → 权重保存 → 线性分类 → 测试评价的流程。以下命令默认在项目根目录运行。需要共享的数据及划分索引、模型权重、预测、日志和图表可随代码提交，最终按课程要求整理提交包。
+各模块接通后，先用 AE 验证数据准备 → 预训练 → 权重保存 → 线性分类 → 测试评价的流程。以下命令默认在项目根目录运行。
+
+组员可通过 Git 提交 `checkpoints/` 中的 `.pt` 权重。实验需要的数据及划分索引、预测、日志和图表也可随代码提交，最终按课程要求整理提交包。
 
 ### 成员 4 线性评估
 
@@ -149,14 +151,16 @@ python evaluate.py --help
 }
 ```
 
-共享编码器和划分接通后，先跑随机编码器 B0 的线性头和验证集。
+随机编码器 B0 已使用共享划分跑完 1% 和 10% 两档标签预算，测试指标见 [结果汇总](results/summary.csv)。
+以下命令复跑 1% 的线性头和评估，将标签比例改为 `0.1` 即可复跑 10%。
 
 ```powershell
 python linear_probe.py --method random --label-ratio 0.01 --seed 42
 python evaluate.py --method random --label-ratio 0.01 --seed 42 --split validation
+python evaluate.py --method random --label-ratio 0.01 --seed 42 --split test
 ```
 
-换成预训练方法时使用其 `--method` 并传入 `--encoder-checkpoint`。固定 25% 消融使用 `--method masked_ae`，训练和测试均传同一份把 `pretrain.mask.fixed_ratio` 设为 `0.25` 的 `--config`，并使用 `--label-ratio 0.1`。成员 1 的监督权重可通过 `evaluate.py --method supervised --label-ratio 0.1 --checkpoint <文件>` 评价。
+换成预训练方法时，给 `linear_probe.py` 传入对应的 `--method` 和 `--encoder-checkpoint`。同一份带有 `label_ratio=None` 的预训练编码器权重可用于两档标签预算。随后用 `evaluate.py` 加载生成的分类权重，使用相同的标签比例。固定 25% 消融使用 `--method masked_ae`，训练和测试均传同一份把 `pretrain.mask.fixed_ratio` 设为 `0.25` 的 `--config`，并使用 `--label-ratio 0.1`。成员 1 的监督权重可通过 `evaluate.py --method supervised --label-ratio 0.1 --checkpoint <文件>` 评价。
 
 线性评估按验证 Accuracy 保存最佳分类头和编码器权重。确定配置后运行 `evaluate.py --split test` 并带上相同的方法、标签比例和种子。评价会导出预测 CSV 和混淆矩阵。测试结果写入 `results/summary.csv`，同一实验复跑会更新原行。固定 25%、固定 40% 和渐进掩码三条测试结果齐全后生成消融图。`train_seconds` 记录分类训练用时，线性评估计入训练和验证特征提取。自监督预训练耗时另见对应日志。
 
