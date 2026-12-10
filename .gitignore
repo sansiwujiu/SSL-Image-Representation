@@ -13,3 +13,11 @@ Thumbs.db
 
 .runtime/
 data/FashionMNIST/raw/*-ubyte
+data/processed/*.npz
+data/processed/dataset_info.json
+
+# 单次运行日志：保留成员4已入库的 results/logs/*.csv，忽略纯文本日志
+results/logs/*.log
+results/logs/*.txt
+
+# 权重按 checkpoint 交付，.pt 不忽略（见成员4提交 228a85a）
