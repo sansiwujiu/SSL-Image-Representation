@@ -112,14 +112,15 @@ def load_classification_split(run, split):
     return IndexedSubset(dataset, indices)
 
 
-def load_checkpoint(path, run):
+def load_checkpoint(path, run, *, allow_unlabeled=False):
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
     if not isinstance(checkpoint, dict):
         raise ValueError(f"Expected a state dictionary in {path}.")
     expected = {
-        "method": run.method, "seed": run.seed, "label_ratio": run.label_ratio,
-        "mask_ratio": run.mask_ratio,
+        "method": run.method, "seed": run.seed, "mask_ratio": run.mask_ratio,
     }
+    if not allow_unlabeled or checkpoint.get("label_ratio") is not None:
+        expected["label_ratio"] = run.label_ratio
     for field, value in expected.items():
         if field in checkpoint and checkpoint[field] != value:
             raise ValueError(f"{path} contains {field}={checkpoint[field]!r}, expected {value!r}.")
@@ -140,7 +141,7 @@ def restore_encoder(run, state_dict=None):
 def load_frozen_encoder(run, encoder_checkpoint=None):
     if run.method != "random":
         path = encoder_checkpoint or run.checkpoints_dir / f"{run.encoder_name}_encoder.pt"
-        checkpoint = load_checkpoint(path, run)
+        checkpoint = load_checkpoint(path, run, allow_unlabeled=True)
         return restore_encoder(run, checkpoint.get("encoder_state_dict", checkpoint))
     if encoder_checkpoint is not None:
         raise ValueError("The random baseline uses a newly initialized encoder.")

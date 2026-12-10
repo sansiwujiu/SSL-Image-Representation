@@ -2,7 +2,10 @@
 
 这是一个四人协作的机器学习课程项目。项目使用 Fashion-MNIST 和轻量 CNN，比较不同自监督任务学到的图像表征，并检验渐进式掩码能否改善少标签分类表现。课程提交截止时间为 **2027 年 1 月 10 日 23:59:59**（按课程实施方案）。
 
-**当前进度**　仓库已建立项目骨架。成员 4 已实现线性分类头、冻结编码器评价、测试预测导出和图表。随机基线等成员 1 的共享编码器和划分文件对接后即可运行。评价预训练方法还需要成员 2、3 提供权重。
+**当前进度**　仓库已建立项目骨架。成员 1 已交付共享编码器、固定划分、公共种子与日志、监督基线（B5），
+成员 4 已实现线性分类头、冻结编码器评价、测试预测导出和图表，随机基线 B0 与监督基线 B5 均已完成种子 42 的两档标签评估。
+成员 2 的重建模块可直接使用共享编码器；成员 3 的 `rotate_batch`、`mask_ratio` 仍为占位，
+接入 `train_pretrain.py` 的方法分支后即可开始 B1–B4 与 M1 的正式训练。
 
 ## 研究问题
 
@@ -43,6 +46,7 @@
 | [models/](models/) | CNN 编码器、解码器、重建模型、旋转预测和分类头 |
 | [utils/](utils/) | 数据加载、输入扰动、掩码调度、指标和绘图 |
 | [configs/](configs/) | 数据、预训练和分类的初始配置 |
+| [docs/](docs/) | 接口清单、成员对接说明与报告初稿 |
 | `checkpoints/` | 编码器与分类头权重 |
 | `results/` | 日志、预测、重建、图表与计划生成的 `summary.csv` |
 | `tests/` | 数据划分、张量形状、掩码及权重加载的测试预留目录 |
@@ -130,7 +134,9 @@ python linear_probe.py --help
 python evaluate.py --help
 ```
 
-各模块接通后，先用 AE 验证数据准备 → 预训练 → 权重保存 → 线性分类 → 测试评价的流程。以下命令默认在项目根目录运行。需要共享的数据及划分索引、模型权重、预测、日志和图表可随代码提交，最终按课程要求整理提交包。
+各模块接通后，先用 AE 验证数据准备 → 预训练 → 权重保存 → 线性分类 → 测试评价的流程。以下命令默认在项目根目录运行。
+
+组员可通过 Git 提交 `checkpoints/` 中的 `.pt` 权重。实验需要的数据及划分索引、预测、日志和图表也可随代码提交，最终按课程要求整理提交包。
 
 ### 成员 4 线性评估
 
@@ -145,18 +151,38 @@ python evaluate.py --help
 }
 ```
 
-共享编码器和划分接通后，先跑随机编码器 B0 的线性头和验证集。
+随机编码器 B0 已使用共享划分跑完 1% 和 10% 两档标签预算，测试指标见 [结果汇总](results/summary.csv)。
+以下命令复跑 1% 的线性头和评估，将标签比例改为 `0.1` 即可复跑 10%。
 
 ```powershell
 python linear_probe.py --method random --label-ratio 0.01 --seed 42
 python evaluate.py --method random --label-ratio 0.01 --seed 42 --split validation
+python evaluate.py --method random --label-ratio 0.01 --seed 42 --split test
 ```
 
-换成预训练方法时使用其 `--method` 并传入 `--encoder-checkpoint`。固定 25% 消融使用 `--method masked_ae`，训练和测试均传同一份把 `pretrain.mask.fixed_ratio` 设为 `0.25` 的 `--config`，并使用 `--label-ratio 0.1`。成员 1 的监督权重可通过 `evaluate.py --method supervised --label-ratio 0.1 --checkpoint <文件>` 评价。
+换成预训练方法时，给 `linear_probe.py` 传入对应的 `--method` 和 `--encoder-checkpoint`。同一份带有 `label_ratio=None` 的预训练编码器权重可用于两档标签预算。随后用 `evaluate.py` 加载生成的分类权重，使用相同的标签比例。固定 25% 消融使用 `--method masked_ae`，训练和测试均传同一份把 `pretrain.mask.fixed_ratio` 设为 `0.25` 的 `--config`，并使用 `--label-ratio 0.1`。成员 1 的监督权重可通过 `evaluate.py --method supervised --label-ratio 0.1 --checkpoint <文件>` 评价。
 
 线性评估按验证 Accuracy 保存最佳分类头和编码器权重。确定配置后运行 `evaluate.py --split test` 并带上相同的方法、标签比例和种子。评价会导出预测 CSV 和混淆矩阵。测试结果写入 `results/summary.csv`，同一实验复跑会更新原行。固定 25%、固定 40% 和渐进掩码三条测试结果齐全后生成消融图。`train_seconds` 记录分类训练用时，线性评估计入训练和验证特征提取。自监督预训练耗时另见对应日志。
 
 ## 进度与贡献记录
+
+### 成员 1 模块进度
+
+共享编码器 `Encoder`（128 维、420 352 参数）、数据准备 `prepare_data.py`、
+数据访问 `utils/dataset.py`（分层划分与嵌套少标签子集）、公共种子与日志
+`utils/seed.py`、`utils/logging_utils.py`、预训练公共参数 `train_pretrain.py`
+以及监督基线 `train_supervised.py` 均已实现并通过测试（38 个用例）。
+划分文件 `data/splits/seed-42.json` 已入库：训练 54 000、验证 6 000、1% 标签 540、10% 标签 5 400。
+
+监督基线种子 42 结果：1% 标签 accuracy 0.7604 / Macro-F1 0.7554；
+10% 标签 accuracy 0.8396 / Macro-F1 0.8298。权重与预测 CSV 已产出，
+成员 4 的 `evaluate.py` 可加载同一份权重复核，数字一致。
+
+接口契约、可用性说明与报告初稿见：
+[接口清单](docs/接口清单.md)、[成员对接说明](docs/成员对接说明.md)、
+[报告初稿（2.2 节与第 3 章）](docs/报告初稿-2.2与第3章.md)。
+
+`train_pretrain.py` 已接入成员 2 的 AE、DAE、固定掩码分支，成员 3 分支待接入。
 
 ### 成员 2 模块进度
 
@@ -164,7 +190,7 @@ python evaluate.py --method random --label-ratio 0.01 --seed 42 --split validati
 `add_gaussian_noise`、块遮挡 `make_mask` 和 `reconstruction_loss`。
 AE/DAE 使用全图 MSE；Masked AE 传入掩码后仅对遮挡像素求均值。
 这些模块暂按 `[0, 1]` 图像范围实现，解码器输出使用 Sigmoid，噪声后裁剪到该范围；
-成员 1 接入数据时需共同确认预处理约定。
+已确认与成员 1 的 ToTensor 预处理约定一致。
 
 遮挡在每张图上随机选取不重复的完整块，以最接近的整数块数实现比例
 （半整数向上取整）。28×28 图像共有 49 个 4×4 块，40% 对应 20 块，
@@ -175,16 +201,19 @@ AE/DAE 使用全图 MSE；Masked AE 传入掩码后仅对遮挡像素求均值�
 可用合成图片和测试编码器检查三种重建方法的梯度、块遮挡、噪声及损失。
 测试编码器仅用于测试，不用于正式实验。
 
-待成员 1 交付共享编码器、数据加载和固定划分后，再对接
-`train_pretrain.py` 的训练分支、权重保存、重建图与正式 B1–B3 实验。
-当前默认 `Autoencoder()` 仍依赖尚未实现的共享 `Encoder`，不能直接正式训练。
-成员 3 可先复用 `make_mask`；共同训练入口尚需协调。
+已实现 `train_pretrain.py` 的重建训练分支、最佳权重保存、重建图和实验日志。
+成员 1 已于 2026-12-08 交付共享 `Encoder`、`build_pretrain_loader` 与划分文件，
+`Autoencoder()` 可无参构造并已实测前向通过，重建任务可直接对接，详见
+[成员对接说明](docs/成员对接说明.md)。成员 3 可先复用 `make_mask`；共同训练入口尚需协调。
 
 - [x] 建立项目骨架、初始配置与分工表。
 - [x] 确认四人分工并实现成员 4 的线性评估与结果导出。
+- [x] 交付公共编码器、固定划分、种子/日志与监督基线 B5（成员 1）。
 - [ ] 联调共享数据与权重接口，跑通 AE 的端到端流程。
 - [ ] 完成四种基础预训练方法和监督基线。
 - [ ] 完成主实验、渐进式掩码与比例消融。
 - [ ] 复核测试结果，汇总报告并整理提交材料。
 
 组员完成模块或交接时，更新分工表、进度及对应的运行说明。在报告中根据实际提交记录填写负责的代码文件、实验编号、结果产出和报告章节。
+
+成员二重建训练现已接入公共框架，运行方式与交付说明见 [成员2重建交接](docs/成员2重建交接.md)。

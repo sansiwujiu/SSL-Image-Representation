@@ -1,8 +1,9 @@
-# Planned dependencies. Record tested versions once the experiments are runnable.
-torch
-torchvision
-numpy
-scikit-learn
-matplotlib
+# 实测环境（Windows 11 / Python 3.13.16 / CPU 版 PyTorch）
+# 版本为 2026-12-08 成员 1 本机实际跑通监督基线的版本；GPU 组员装 CUDA 版时 torch/torchvision 版本可不同。
+torch==2.15.0
+torchvision==0.29.2
+numpy==2.5.4
+scikit-learn==1.9.1
+matplotlib==3.11.2
 scikit-image
 filelock

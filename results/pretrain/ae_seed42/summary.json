@@ -1,0 +1,11 @@
+{
+  "method": "ae",
+  "best_epoch": 10,
+  "validation_loss": 0.005196001091351112,
+  "train_seconds": 269.0652890000001,
+  "device": "cpu",
+  "torch_version": "2.11.0+cpu",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "threads": 4,
+  "checkpoint": "D:\\VScode\\machine learning\\SSL-Image-Representation\\checkpoints\\ae_seed42_encoder.pt"
+}

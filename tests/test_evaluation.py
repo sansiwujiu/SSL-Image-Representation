@@ -15,7 +15,7 @@ from torch.utils.data import Dataset
 
 import evaluate
 import linear_probe
-from utils.evaluation import EvaluationRun, load_classification_split, load_frozen_encoder
+from utils.evaluation import EvaluationRun, load_checkpoint, load_classification_split, load_frozen_encoder
 from utils.metrics import classification_metrics
 
 
@@ -109,6 +109,23 @@ class EvaluationTests(unittest.TestCase):
             self.config["pretrain"]["mask"]["fixed_ratio"] = 0.25
             with self.assertRaisesRegex(ValueError, "fixed mask ratio"):
                 load_frozen_encoder(run, path)
+
+    def test_loads_unlabeled_encoder_checkpoint_at_both_label_budgets(self):
+        path = self.root / "ae_seed42_encoder.pt"
+        state = SyntheticEncoder().state_dict()
+        torch.save({
+            "encoder_state_dict": state, "method": "ae", "seed": 42, "label_ratio": None,
+        }, path)
+
+        with patch("utils.evaluation.Encoder", SyntheticEncoder):
+            for ratio in (0.01, 0.1):
+                with self.subTest(label_ratio=ratio):
+                    run = self.run_config("ae", ratio)
+                    encoder = load_frozen_encoder(run, path)
+                    for key, value in encoder.state_dict().items():
+                        torch.testing.assert_close(value, state[key], atol=0, rtol=0)
+                    with self.assertRaisesRegex(ValueError, "label_ratio=None"):
+                        load_checkpoint(path, run)
 
     def test_concurrent_mask_results_keep_all_variants_and_retry_updates_row(self):
         fixed40 = self.run_config("masked_ae", 0.1)
