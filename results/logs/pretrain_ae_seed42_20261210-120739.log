@@ -1,0 +1,11 @@
+2026-12-10 12:07:39 | INFO    | run method=ae seed=42 epochs=10 batch_size=128 lr=0.001
+2026-12-10 12:08:17 | INFO    | ae epoch 1/10 train 0.026011 val 0.013026 elapsed 35.7s
+2026-12-10 12:08:36 | INFO    | ae epoch 2/10 train 0.010871 val 0.009467 elapsed 55.2s
+2026-12-10 12:09:02 | INFO    | ae epoch 3/10 train 0.008608 val 0.008010 elapsed 81.0s
+2026-12-10 12:09:35 | INFO    | ae epoch 4/10 train 0.007500 val 0.007251 elapsed 113.9s
+2026-12-10 12:10:11 | INFO    | ae epoch 5/10 train 0.006793 val 0.006564 elapsed 149.9s
+2026-12-10 12:10:35 | INFO    | ae epoch 6/10 train 0.006282 val 0.006123 elapsed 173.6s
+2026-12-10 12:11:04 | INFO    | ae epoch 7/10 train 0.005902 val 0.005826 elapsed 202.9s
+2026-12-10 12:11:27 | INFO    | ae epoch 8/10 train 0.005604 val 0.005523 elapsed 226.3s
+2026-12-10 12:11:51 | INFO    | ae epoch 9/10 train 0.005366 val 0.005373 elapsed 250.3s
+2026-12-10 12:12:10 | INFO    | ae epoch 10/10 train 0.005147 val 0.005196 elapsed 269.0s

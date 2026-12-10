@@ -1,0 +1,11 @@
+2026-12-10 12:17:51 | INFO    | run method=masked_ae seed=42 epochs=10 batch_size=128 lr=0.001
+2026-12-10 12:18:07 | INFO    | masked_ae epoch 1/10 train 0.036597 val 0.025108 elapsed 16.0s
+2026-12-10 12:18:23 | INFO    | masked_ae epoch 2/10 train 0.022622 val 0.020934 elapsed 32.1s
+2026-12-10 12:18:40 | INFO    | masked_ae epoch 3/10 train 0.019740 val 0.019110 elapsed 49.0s
+2026-12-10 12:18:57 | INFO    | masked_ae epoch 4/10 train 0.018178 val 0.017686 elapsed 65.6s
+2026-12-10 12:19:14 | INFO    | masked_ae epoch 5/10 train 0.017117 val 0.016901 elapsed 82.9s
+2026-12-10 12:19:31 | INFO    | masked_ae epoch 6/10 train 0.016313 val 0.016164 elapsed 99.6s
+2026-12-10 12:19:48 | INFO    | masked_ae epoch 7/10 train 0.015766 val 0.015717 elapsed 116.6s
+2026-12-10 12:20:05 | INFO    | masked_ae epoch 8/10 train 0.015362 val 0.015353 elapsed 133.8s
+2026-12-10 12:20:22 | INFO    | masked_ae epoch 9/10 train 0.015056 val 0.015001 elapsed 150.9s
+2026-12-10 12:20:39 | INFO    | masked_ae epoch 10/10 train 0.014669 val 0.014726 elapsed 167.7s

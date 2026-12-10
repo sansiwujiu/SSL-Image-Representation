@@ -86,9 +86,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     describe_settings(settings)
 
-    # TODO(member2/member3): training loop for each self-supervised method.
-    logger.error("pretraining loop is not implemented yet (owner: member 2 / member 3)")
-    parser.exit(1, "Self-supervised pretraining has not been implemented yet.\n")
+    if settings["method"] in ("ae", "dae", "masked_ae"):
+        from utils.reconstruction_training import run_pretrain
+        run_pretrain(config, settings, logger)
+        return 0
+    parser.exit(1, "This method awaits member 3 implementation.\n")
+
 
 
 if __name__ == "__main__":
