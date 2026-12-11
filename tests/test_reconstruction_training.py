@@ -13,7 +13,7 @@ class TrainingIntegrationTests(unittest.TestCase):
         images = torch.rand(4, 1, 28, 28)
         dataset = [(x, 0) for x in images]
         for method in ('ae', 'dae', 'masked_ae'):
-            with self.subTest(method=method), TemporaryDirectory() as directory:
+            with self.subTest(method=method), TemporaryDirectory(dir=Path.cwd()) as directory:
                 config = load_config()
                 config['outputs'] = {'checkpoints_dir': directory + '/weights', 'results_dir': directory + '/results'}
                 settings = dict(method=method, seed=42, epochs=1, batch_size=2, lr=.001,
@@ -22,6 +22,10 @@ class TrainingIntegrationTests(unittest.TestCase):
                     result = run_pretrain(config, settings, logging.getLogger('test'))
                 state = torch.load(result['checkpoint'], weights_only=True)
                 self.assertEqual(state['method'], method)
+                self.assertIn('label_ratio', state)
+                self.assertIsNone(state['label_ratio'])
+                self.assertFalse(Path(result['checkpoint']).is_absolute())
+                self.assertNotIn('\\', result['checkpoint'])
                 self.assertEqual(state['epoch'], 1)
                 self.assertEqual(state['config']['pretrain']['epochs'], 1)
                 self.assertTrue(list(Path(directory).rglob('reconstruction.png')))

@@ -2,6 +2,8 @@
 import copy
 import csv
 import json
+import os
+from pathlib import Path
 import platform
 import time
 import torch
@@ -12,7 +14,12 @@ from models.encoder import Encoder
 from models.decoder import Decoder
 from utils.corruption import add_gaussian_noise, make_mask
 from utils.dataset import (build_pretrain_loader, IndexedImageDataset, load_fashion_mnist,
-                           load_split_manifest, resolve_split_path, resolve_path)
+                           load_split_manifest, resolve_split_path, resolve_path, PROJECT_ROOT)
+
+
+def portable_path(path):
+    """Serialize artifact paths relative to the project, with POSIX separators."""
+    return Path(os.path.relpath(path, PROJECT_ROOT)).as_posix()
 
 
 def run_pretrain(config, settings, logger):
@@ -83,7 +90,7 @@ def run_pretrain(config, settings, logger):
             best = row['validation_loss']
             torch.save(dict(encoder_state_dict=model.encoder.state_dict(), decoder_state_dict=model.decoder.state_dict(),
                             method=method, seed=seed, config=config, epoch=epoch + 1, mask_ratio=ratio,
-                            validation_loss=best, split_file=str(manifest_path)), checkpoint)
+                            label_ratio=None, validation_loss=best, split_file=portable_path(manifest_path)), checkpoint)
         with (output / 'history.csv').open('w', newline='', encoding='utf-8') as f:
             writer = csv.DictWriter(f, fieldnames=list(row)); writer.writeheader(); writer.writerows(history)
         logger.info('%s epoch %d/%d train %.6f val %.6f elapsed %.1fs', method, epoch+1, p['epochs'], row['train_loss'], row['validation_loss'], row['elapsed_seconds'])
@@ -99,6 +106,6 @@ def run_pretrain(config, settings, logger):
         save_image(torch.cat([x, inputs, model(inputs)]), output / 'reconstruction.png', nrow=len(x))
     summary = dict(method=method, best_epoch=state['epoch'], validation_loss=best,
                    train_seconds=state['train_seconds'], device=str(device), torch_version=str(torch.__version__),
-                   platform=platform.platform(), threads=torch.get_num_threads(), checkpoint=str(checkpoint))
+                   platform=platform.platform(), threads=torch.get_num_threads(), checkpoint=portable_path(checkpoint))
     (output / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
     return summary
