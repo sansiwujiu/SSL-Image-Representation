@@ -2,3 +2,4 @@ method,best_epoch,validation_loss,train_seconds,device,torch_version,platform,th
 ae,10,0.005196001091351112,269.0652890000001,cpu,2.11.0+cpu,Windows-11-10.0.26300-SP0,4,checkpoints/ae_seed42_encoder.pt
 dae,10,0.008285856058200201,318.9386503000005,cpu,2.11.0+cpu,Windows-11-10.0.26300-SP0,4,checkpoints/dae_seed42_encoder.pt
 masked_ae,10,0.014726339042186736,167.70406849999927,cpu,2.11.0+cpu,Windows-11-10.0.26300-SP0,4,checkpoints/masked_ae_mask0.4_seed42_encoder.pt
+masked_ae,10,0.013058864193658034,173.66833880008198,cpu,2.15.0+cpu,Windows-11-10.0.26200-SP0,4,checkpoints/masked_ae_mask0.25_seed42_encoder.pt
