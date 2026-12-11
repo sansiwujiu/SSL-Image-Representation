@@ -86,7 +86,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     describe_settings(settings)
 
-    if settings["method"] in ("ae", "dae", "masked_ae"):
+    if settings["method"] in ("ae", "dae", "masked_ae", "progressive_masked_ae"):
         from utils.reconstruction_training import run_pretrain
         run_pretrain(config, settings, logger)
         return 0

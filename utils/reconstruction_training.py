@@ -2,6 +2,7 @@
 import copy
 import csv
 import json
+import math
 import os
 from pathlib import Path
 import platform
@@ -13,6 +14,7 @@ from models.autoencoder import Autoencoder, reconstruction_loss
 from models.encoder import Encoder
 from models.decoder import Decoder
 from utils.seed import make_generator
+from utils.mask_scheduler import mask_ratio, plot_schedule
 from utils.corruption import add_gaussian_noise, make_mask
 from utils.dataset import (build_pretrain_loader, IndexedImageDataset, load_fashion_mnist,
                            load_split_manifest, resolve_split_path, resolve_path, PROJECT_ROOT)
@@ -44,6 +46,12 @@ def run_pretrain(config, settings, logger):
     model = Autoencoder(Encoder(settings['embedding_dim']), Decoder(settings['embedding_dim'])).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=p['learning_rate'])
     ratio = p['mask']['fixed_ratio'] if method == 'masked_ae' else None
+    progressive = method == 'progressive_masked_ae'
+    validation_ratio = ratio
+    if progressive:
+        validation_ratio = p['mask']['fixed_ratio']
+        p['mask']['validation_ratio'] = validation_ratio
+        p['checkpoint_selection'] = 'last_epoch'
     name = f'{method}_mask{ratio}_seed{seed}' if ratio is not None else f'{method}_seed{seed}'
     output = resolve_path(config['outputs']['results_dir']) / 'pretrain' / name
     output.mkdir(parents=True, exist_ok=True)
@@ -52,31 +60,37 @@ def run_pretrain(config, settings, logger):
     config['seeds'] = [seed]
     train_seed = seed + 100
     validation_seed = seed + 200
-    if method == 'masked_ae':
+    if progressive or method == 'masked_ae':
         p['mask']['train_seed'] = train_seed
         p['mask']['validation_seed'] = validation_seed
     (output / 'config.json').write_text(json.dumps(config, indent=2), encoding='utf-8')
     generator = make_generator(train_seed)
 
-    def corrupt(x, rng):
+    def corrupt(x, rng, current_ratio):
         if method == 'dae':
             return add_gaussian_noise(x, p['noise_std'], rng), None
-        if method == 'masked_ae':
-            return make_mask(x, ratio, rng, p['mask']['patch_size'])
+        if current_ratio is not None:
+            return make_mask(x, current_ratio, rng, p['mask']['patch_size'])
         return x, None
 
     history, best = [], float('inf')
+    best_epoch = 0
     start = time.perf_counter()
     for epoch in range(p['epochs']):
         row = {'epoch': epoch + 1}
+        train_ratio = ratio
+        if progressive:
+            train_ratio = mask_ratio(epoch, p['epochs'], p['mask'])
+            row['target_mask_ratio'] = train_ratio
         for phase, loader in [('train', train), ('validation', validation)]:
             model.train(phase == 'train')
             rng = generator if phase == 'train' else make_generator(validation_seed)
+            current_ratio = train_ratio if phase == 'train' else validation_ratio
             total = full = count = masked = 0
             with torch.set_grad_enabled(phase == 'train'):
                 for x in loader:
                     x = x.to(device)
-                    inputs, mask = corrupt(x, rng)
+                    inputs, mask = corrupt(x, rng, current_ratio)
                     prediction = model(inputs)
                     loss = reconstruction_loss(prediction, x, mask)
                     if phase == 'train':
@@ -92,11 +106,17 @@ def run_pretrain(config, settings, logger):
             row[phase + '_mask_ratio'] = masked / count
         row['elapsed_seconds'] = time.perf_counter() - start
         history.append(row)
+        if not math.isfinite(row['validation_loss']):
+            raise ValueError('Non-finite validation loss')
         if row['validation_loss'] < best:
             best = row['validation_loss']
+            best_epoch = epoch + 1
+        # M1 uses the final encoder so it completes the whole mask schedule.
+        save_epoch = p['epochs'] if progressive else best_epoch
+        if epoch + 1 == save_epoch:
             torch.save(dict(encoder_state_dict=model.encoder.state_dict(), decoder_state_dict=model.decoder.state_dict(),
                             method=method, seed=seed, config=config, epoch=epoch + 1, mask_ratio=ratio,
-                            label_ratio=None, validation_loss=best, split_file=portable_path(manifest_path)), checkpoint)
+                            label_ratio=None, validation_loss=row['validation_loss'], split_file=portable_path(manifest_path)), checkpoint)
         with (output / 'history.csv').open('w', newline='', encoding='utf-8') as f:
             writer = csv.DictWriter(f, fieldnames=list(row)); writer.writeheader(); writer.writerows(history)
         logger.info('%s epoch %d/%d train %.6f val %.6f elapsed %.1fs', method, epoch+1, p['epochs'], row['train_loss'], row['validation_loss'], row['elapsed_seconds'])
@@ -107,11 +127,15 @@ def run_pretrain(config, settings, logger):
     model.decoder.load_state_dict(state['decoder_state_dict'])
     model.eval()
     x = next(iter(validation))[:8].to(device)
-    inputs, _ = corrupt(x, make_generator(validation_seed))
+    inputs, _ = corrupt(x, make_generator(validation_seed), validation_ratio)
     with torch.no_grad():
         save_image(torch.cat([x, inputs, model(inputs)]), output / 'reconstruction.png', nrow=len(x))
-    summary = dict(method=method, best_epoch=state['epoch'], validation_loss=best,
+    summary = dict(method=method, best_epoch=best_epoch, validation_loss=state['validation_loss'],
                    train_seconds=state['train_seconds'], device=str(device), torch_version=str(torch.__version__),
                    platform=platform.platform(), threads=torch.get_num_threads(), checkpoint=portable_path(checkpoint))
+    if progressive:
+        summary.update(checkpoint_epoch=state['epoch'], best_validation_loss=best,
+                       mean_train_mask_ratio=sum(r['train_mask_ratio'] for r in history) / len(history))
+        plot_schedule(history, output / 'mask_schedule.png')
     (output / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
     return summary
