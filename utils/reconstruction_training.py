@@ -12,6 +12,7 @@ from torchvision.utils import save_image
 from models.autoencoder import Autoencoder, reconstruction_loss
 from models.encoder import Encoder
 from models.decoder import Decoder
+from utils.seed import make_generator
 from utils.corruption import add_gaussian_noise, make_mask
 from utils.dataset import (build_pretrain_loader, IndexedImageDataset, load_fashion_mnist,
                            load_split_manifest, resolve_split_path, resolve_path, PROJECT_ROOT)
@@ -49,8 +50,13 @@ def run_pretrain(config, settings, logger):
     checkpoint = resolve_path(config['outputs']['checkpoints_dir']) / f'{name}_encoder.pt'
     checkpoint.parent.mkdir(parents=True, exist_ok=True)
     config['seeds'] = [seed]
+    train_seed = seed + 100
+    validation_seed = seed + 200
+    if method == 'masked_ae':
+        p['mask']['train_seed'] = train_seed
+        p['mask']['validation_seed'] = validation_seed
     (output / 'config.json').write_text(json.dumps(config, indent=2), encoding='utf-8')
-    generator = torch.Generator().manual_seed(seed + 100)
+    generator = make_generator(train_seed)
 
     def corrupt(x, rng):
         if method == 'dae':
@@ -65,7 +71,7 @@ def run_pretrain(config, settings, logger):
         row = {'epoch': epoch + 1}
         for phase, loader in [('train', train), ('validation', validation)]:
             model.train(phase == 'train')
-            rng = generator if phase == 'train' else torch.Generator().manual_seed(seed + 200)
+            rng = generator if phase == 'train' else make_generator(validation_seed)
             total = full = count = masked = 0
             with torch.set_grad_enabled(phase == 'train'):
                 for x in loader:
@@ -101,7 +107,7 @@ def run_pretrain(config, settings, logger):
     model.decoder.load_state_dict(state['decoder_state_dict'])
     model.eval()
     x = next(iter(validation))[:8].to(device)
-    inputs, _ = corrupt(x, torch.Generator().manual_seed(seed + 200))
+    inputs, _ = corrupt(x, make_generator(validation_seed))
     with torch.no_grad():
         save_image(torch.cat([x, inputs, model(inputs)]), output / 'reconstruction.png', nrow=len(x))
     summary = dict(method=method, best_epoch=state['epoch'], validation_loss=best,
