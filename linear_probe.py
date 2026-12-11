@@ -5,6 +5,21 @@ from pathlib import Path
 from utils.cli import LINEAR_PROBE_METHODS, make_evaluation_parser
 
 
+def _standardize(features, mean, std):
+    """Apply the affine transform ``(x - mean) / std`` to an encoded split.
+
+    Standardizing the input features improves the conditioning of the linear
+    probe: encoders whose outputs have a small magnitude otherwise need far more
+    gradient steps to reach the same validation accuracy. The transform is
+    folded back into the classifier weights after training, so inference on raw
+    features stays unchanged.
+    """
+    from torch.utils.data import TensorDataset
+
+    values, labels, indices = features.tensors
+    return TensorDataset((values - mean) / std, labels, indices)
+
+
 def train_linear_probe(run, encoder_checkpoint=None):
     from time import perf_counter
 
@@ -19,7 +34,12 @@ def train_linear_probe(run, encoder_checkpoint=None):
     from utils.metrics import classification_metrics, write_csv
 
     config = run.config["classification"]
-    if config["epochs"] < 1:
+    # probe_epochs drives the linear probe; the supervised baseline keeps using
+    # classification.epochs so the two schedules stay independent.
+    max_epochs = int(config.get("probe_epochs", config["epochs"]))
+    patience = int(config.get("patience", 0))
+    use_standardization = bool(config.get("standardize_features", False))
+    if max_epochs < 1:
         raise ValueError("The classification epoch count must be at least one.")
     if config["optimizer"].lower() != "adam":
         raise ValueError("The linear probe currently supports Adam.")
@@ -34,6 +54,17 @@ def train_linear_probe(run, encoder_checkpoint=None):
     start = perf_counter()
     train_features = encode_split(encoder, train_dataset, run)
     val_features = encode_split(encoder, validation_dataset, run)
+
+    mean = std = None
+    if use_standardization:
+        # Statistics come from the labeled training subset only; the validation
+        # and test splits never contribute to the transform.
+        raw_train = train_features.tensors[0]
+        mean = raw_train.mean(dim=0)
+        std = raw_train.std(dim=0).clamp_min(1e-6)
+        train_features = _standardize(train_features, mean, std)
+        val_features = _standardize(val_features, mean, std)
+
     train_loader = DataLoader(
         train_features, batch_size=run.batch_size, shuffle=True,
         generator=torch.Generator().manual_seed(run.seed),
@@ -41,7 +72,10 @@ def train_linear_probe(run, encoder_checkpoint=None):
     val_loader = DataLoader(val_features, batch_size=run.batch_size)
     history = []
     best_accuracy = -1.0
-    for epoch in range(1, config["epochs"] + 1):
+    best_epoch = 0
+    stale_epochs = 0
+    best_classifier = None
+    for epoch in range(1, max_epochs + 1):
         classifier.train()
         total_loss = 0.0
         for features, labels, _ in train_loader:
@@ -63,9 +97,22 @@ def train_linear_probe(run, encoder_checkpoint=None):
         if scores["accuracy"] > best_accuracy:
             best_accuracy = scores["accuracy"]
             best_epoch = epoch
+            stale_epochs = 0
             best_classifier = {
                 name: tensor.detach().cpu().clone() for name, tensor in classifier.state_dict().items()
             }
+        else:
+            stale_epochs += 1
+            if patience and stale_epochs >= patience:
+                break
+
+    if use_standardization:
+        # logits = W (f - mean) / std + b  ==  W' f + b'  with
+        # W' = W / std and b' = b - W' mean, so the stored head consumes the
+        # encoder's raw features and evaluate.py needs no extra transform.
+        weight = best_classifier["linear.weight"] / std
+        best_classifier["linear.weight"] = weight
+        best_classifier["linear.bias"] = best_classifier["linear.bias"] - weight @ mean
 
     checkpoint = run.checkpoints_dir / f"{run.name}.pt"
     log = run.results_dir / "logs" / f"{run.name}.csv"
@@ -82,6 +129,9 @@ def train_linear_probe(run, encoder_checkpoint=None):
             "label_ratio": run.label_ratio,
             "epoch": best_epoch,
             "train_seconds": train_seconds,
+            "epochs_run": len(history),
+            "feature_mean": mean,
+            "feature_std": std,
             "config": run.config,
         }, temporary)
     return checkpoint, history[best_epoch - 1]

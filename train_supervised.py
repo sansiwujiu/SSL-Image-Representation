@@ -82,6 +82,7 @@ def resolve_settings(args: argparse.Namespace, config: dict[str, Any]) -> dict[s
         "batch_size": args.batch_size if args.batch_size is not None else classification.get("batch_size", 128),
         "lr": args.lr if args.lr is not None else classification.get("learning_rate", 1e-3),
         "optimizer": classification.get("optimizer", "adam"),
+        "patience": int(classification.get("patience", 0)),
         "device": device,
         "split_file": args.split_file,
         "embedding_dim": config.get("model", {}).get("embedding_dim", 128),
@@ -190,13 +191,31 @@ def run_one_ratio(
 
     started = time.perf_counter()
     best_val_accuracy = 0.0
+    best_epoch = 0
+    best_state: dict[str, torch.Tensor] | None = None
+    stale_epochs = 0
+    patience = int(settings.get("patience", 0))
     for epoch in range(1, settings["epochs"] + 1):
         loss = train_one_epoch(model, train_loader, optimizer, criterion, device)
         _ids, true_labels, predicted = collect_predictions(model, validation_loader, device)
         metrics = classification_metrics(true_labels, predicted, settings["num_classes"])
-        best_val_accuracy = max(best_val_accuracy, metrics["accuracy"])
         log_metrics(logger, f"epoch {epoch}", {"loss": loss, "val_acc": metrics["accuracy"],
                                               "val_f1": metrics["macro_f1"]})
+        # Keep the weights that reach the highest validation accuracy, matching
+        # the linear-probe protocol, so the baseline is not scored on a later,
+        # overfitted epoch.
+        if metrics["accuracy"] > best_val_accuracy:
+            best_val_accuracy = metrics["accuracy"]
+            best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+            best_epoch = epoch
+            stale_epochs = 0
+        else:
+            stale_epochs += 1
+            if patience and stale_epochs >= patience:
+                logger.info("early stop at epoch %d, best epoch %d", epoch, best_epoch)
+                break
+    if best_state is not None:
+        model.load_state_dict(best_state)
     train_seconds = time.perf_counter() - started
 
     # Test predictions are the deliverable: one row per official test image.
@@ -212,7 +231,7 @@ def run_one_ratio(
 
     checkpoints_dir = resolve_path(config["outputs"]["checkpoints_dir"])
     save_checkpoint(checkpoints_dir / f"{name}.pt", model, config, seed, label_ratio,
-                    settings["epochs"], train_seconds)
+                    best_epoch or settings["epochs"], train_seconds)
     # Encoder-only file, so another script can reuse this representation like a pretrained one.
     torch.save(model.encoder.state_dict(), checkpoints_dir / f"{name}_encoder.pt")
 
@@ -227,7 +246,8 @@ def run_one_ratio(
     }
     detail = {
         **row,
-        "epochs": settings["epochs"],
+        "epochs": best_epoch or settings["epochs"],
+        "max_epochs": settings["epochs"],
         "batch_size": settings["batch_size"],
         "lr": settings["lr"],
         "optimizer": settings["optimizer"],

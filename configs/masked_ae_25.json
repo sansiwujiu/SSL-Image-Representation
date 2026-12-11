@@ -30,6 +30,9 @@
   },
   "classification": {
     "epochs": 10,
+    "probe_epochs": 200,
+    "patience": 20,
+    "standardize_features": true,
     "batch_size": 128,
     "optimizer": "adam",
     "learning_rate": 0.001,
