@@ -1,0 +1,54 @@
+{
+  "data": {
+    "root": "data",
+    "splits_dir": "data/splits",
+    "processed_dir": "data/processed",
+    "split_seed": 42,
+    "validation_size": 6000,
+    "label_ratios": [
+      0.01,
+      0.1
+    ],
+    "num_classes": 10,
+    "download": true,
+    "num_workers": 0
+  },
+  "model": {
+    "embedding_dim": 128
+  },
+  "seeds": [
+    42
+  ],
+  "pretrain": {
+    "epochs": 10,
+    "batch_size": 128,
+    "optimizer": "adam",
+    "learning_rate": 0.001,
+    "noise_std": 0.25,
+    "mask": {
+      "patch_size": 4,
+      "fixed_ratio": 0.4,
+      "start_ratio": 0.1,
+      "end_ratio": 0.7,
+      "ablation_ratios": [
+        0.25,
+        0.4
+      ],
+      "validation_ratio": 0.4,
+      "train_seed": 142,
+      "validation_seed": 242
+    },
+    "checkpoint_selection": "last_epoch"
+  },
+  "classification": {
+    "epochs": 10,
+    "batch_size": 128,
+    "optimizer": "adam",
+    "learning_rate": 0.001,
+    "ablation_label_ratio": 0.1
+  },
+  "outputs": {
+    "checkpoints_dir": "checkpoints",
+    "results_dir": "results"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "method": "progressive_masked_ae",
+  "best_epoch": 7,
+  "validation_loss": 0.01690003995100657,
+  "train_seconds": 179.07579010003246,
+  "device": "cpu",
+  "torch_version": "2.15.0+cpu",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "threads": 4,
+  "checkpoint": "checkpoints/progressive_masked_ae_seed42_encoder.pt",
+  "checkpoint_epoch": 10,
+  "best_validation_loss": 0.015856656216084956,
+  "mean_train_mask_ratio": 0.4000000052154064
+}

@@ -1,0 +1,11 @@
+{
+  "method": "masked_ae",
+  "best_epoch": 10,
+  "validation_loss": 0.013058864193658034,
+  "train_seconds": 173.66833880008198,
+  "device": "cpu",
+  "torch_version": "2.15.0+cpu",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "threads": 4,
+  "checkpoint": "checkpoints/masked_ae_mask0.25_seed42_encoder.pt"
+}

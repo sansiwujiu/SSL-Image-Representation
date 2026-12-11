@@ -1,10 +1,4 @@
-"""Unified entry point for self-supervised pretraining, maintained by member 1.
-
-Member 1 owns the *shared* layer only: argument parsing, seeding, logging and
-config resolution. The per-method training loops (AE / DAE / masked AE belong to
-member 2, rotation to member 3) plug into ``run_pretrain`` once they land, so no
-method-specific code is written here.
-"""
+"""Unified entry point for self-supervised pretraining, maintained by member 1."""
 
 from __future__ import annotations
 
@@ -86,12 +80,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     describe_settings(settings)
 
-    if settings["method"] in ("ae", "dae", "masked_ae"):
+    if settings["method"] == "rotation":
+        from utils.rotation_training import run_pretrain
+    else:
         from utils.reconstruction_training import run_pretrain
-        run_pretrain(config, settings, logger)
-        return 0
-    parser.exit(1, "This method awaits member 3 implementation.\n")
 
+    run_pretrain(config, settings, logger)
+    return 0
 
 
 if __name__ == "__main__":

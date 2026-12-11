@@ -1,0 +1,14 @@
+{
+  "method": "rotation",
+  "best_epoch": 9,
+  "best_validation_loss": 0.042846301113565764,
+  "checkpoint_epoch": 10,
+  "checkpoint": "checkpoints/rotation_seed42_encoder.pt",
+  "train_seconds": 134.89502499997616,
+  "validation_loss": 0.04561620178321997,
+  "validation_accuracy": 0.9855,
+  "device": "cpu",
+  "torch_version": "2.15.0+cpu",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "threads": 4
+}
