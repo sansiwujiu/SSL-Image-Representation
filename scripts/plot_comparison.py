@@ -7,8 +7,8 @@ from the measured numbers.
 
 Usage::
 
-    python plot_comparison.py            # default paths
-    python plot_comparison.py --help
+    python scripts/plot_comparison.py            # default paths
+    python scripts/plot_comparison.py --help
 """
 
 from __future__ import annotations
