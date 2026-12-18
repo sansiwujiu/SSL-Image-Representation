@@ -1,0 +1,219 @@
+﻿成员二报告公式 LaTeX 对照表
+
+使用说明
+每条公式下面单独一行就是可复制的LaTeX代码，不含美元符号或代码围栏。请粘贴到Word公式区域，并使用LaTeX输入模式转换；不要直接粘贴到普通正文中。
+按原报告章节排列。标为“补充展开”的公式是正文文字的数学表达，可按需要选用，不表示新增实验。数值表格和准确率等普通数值无需全部转成公式。
+
+2.3 生成式（重建式）自监督学习模型
+
+（1）原始图像的形状与像素范围
+x \in [0,1]^{1\times 28\times 28}
+
+（2）编码器与解码器符号
+f_{\theta},\quad g_{\phi}
+
+（3）编码过程
+z = f_{\theta}(T(x))
+
+（4）解码过程
+\hat{x} = g_{\phi}(z)
+
+（5）合并后的重建过程（补充展开，可代替上面两式）
+\hat{x} = g_{\phi}(f_{\theta}(T(x)))
+
+（6）特征向量维数
+z \in \mathbb{R}^{128}
+
+（7）重建图像范围与形状
+\hat{x} \in [0,1]^{1\times 28\times 28}
+
+（8）解码器尺寸变化（单样本，不含批量维）
+128 \rightarrow 3136 \rightarrow 64\times 7\times 7 \rightarrow 32\times 14\times 14 \rightarrow 1\times 28\times 28
+
+（9）重排前后的元素个数
+3136 = 64\times 7\times 7
+
+（10）转置卷积参数（两层均使用）
+k = 4,\quad s = 2,\quad p = 1
+
+说明：k为卷积核边长，s为步长，p为padding。
+
+2.3.1 普通自编码器（AE）
+
+（1）AE输入构造
+T(x) = x
+
+（2）AE重建过程（补充展开）
+\hat{x} = g_{\phi}(f_{\theta}(x))
+
+（3）AE全图均方误差损失
+L_{\mathrm{AE}} = \frac{1}{BCHW}\sum_{b=1}^{B}\sum_{c=1}^{C}\sum_{h=1}^{H}\sum_{w=1}^{W}(\hat{x}_{bchw}-x_{bchw})^{2}
+
+（4）图像通道数与尺寸
+C = 1,\quad H = W = 28
+
+（5）输入像素数
+CHW = 1\times 28\times 28 = 784
+
+说明：B表示当前批次实际样本数，最后一批可以不足128。x与x̂在损失公式中表示包含批量维的张量。
+
+2.3.2 去噪自编码器（DAE）
+
+（1）带噪输入
+\tilde{x} = \mathrm{clip}(x+\varepsilon,0,1)
+
+（2）高斯噪声分布（各像素独立采样）
+\varepsilon_{bchw} \sim \mathcal{N}(0,\sigma^{2})
+
+（3）噪声标准差
+\sigma = 0.25
+
+（4）裁剪函数的等价表达（补充展开，逐像素计算）
+\mathrm{clip}(u,0,1) = \min(1,\max(0,u))
+
+（5）DAE重建过程（补充展开）
+\hat{x} = g_{\phi}(f_{\theta}(\tilde{x}))
+
+（6）DAE全图均方误差损失
+L_{\mathrm{DAE}} = \frac{1}{BCHW}\sum_{b=1}^{B}\sum_{c=1}^{C}\sum_{h=1}^{H}\sum_{w=1}^{W}(\hat{x}_{bchw}-x_{bchw})^{2}
+
+说明：目标是干净图像x，而不是带噪图像x̃。AE与DAE损失表达式相同，但编码器输入不同。
+
+2.3.3 掩码自编码器（Masked AE）
+
+（1）块大小
+4\times 4
+
+（2）每幅图像的块数
+N_{\mathrm{blocks}} = \frac{28}{4}\times\frac{28}{4} = 7\times 7 = 49
+
+（3）配置的掩码比例
+r = 0.40
+
+（4）实际遮挡块数（补充展开，与当前非负比例的取整实现一致）
+k = \lfloor 49r+0.5\rfloor = 20
+
+（5）实际遮挡比例
+r_{\mathrm{actual}} = \frac{k}{49} = \frac{20}{49} \approx 0.4082 = 40.82\%
+
+（6）掩码形状与取值（单样本）
+M \in \{0,1\}^{1\times 28\times 28}
+
+说明：M=1表示被遮挡，M=0表示保留。
+
+（7）掩码输入
+\tilde{x} = x\odot(1-M)
+
+（8）掩码损失：简写
+L_{\mathrm{mask}} = \frac{\sum M\odot(\hat{x}-x)^{2}}{\sum M}
+
+（9）掩码损失：完整求和形式（与上一式二选一即可）
+L_{\mathrm{mask}} = \frac{\sum_{b=1}^{B}\sum_{c=1}^{C}\sum_{h=1}^{H}\sum_{w=1}^{W}M_{bchw}(\hat{x}_{bchw}-x_{bchw})^{2}}{\sum_{b=1}^{B}\sum_{c=1}^{C}\sum_{h=1}^{H}\sum_{w=1}^{W}M_{bchw}}
+
+（10）固定40%配置的分母（补充展开）
+\sum_{b,c,h,w}M_{bchw} = B\times 20\times 4\times 4 = 320B > 0
+
+（11）包含空掩码保护的实现公式（补充展开）
+L_{\mathrm{mask}} = \frac{\sum_{b,c,h,w}M_{bchw}(\hat{x}_{bchw}-x_{bchw})^{2}}{\max(1,\sum_{b,c,h,w}M_{bchw})}
+
+说明：⊙表示逐元素乘法。固定40%训练时公式（9）与（11）等价；通用函数收到全零掩码时，公式（11）返回零。
+
+3.3.2 各模型特有参数（成员二部分）
+
+本节没有新的损失定义，可直接复用2.3中的公式。以下为参数汇总的可选写法。
+
+（1）特征维数、噪声与固定掩码参数
+ d = 128,\quad \sigma = 0.25,\quad r = 0.40,\quad r_{\mathrm{actual}} = \frac{20}{49}
+
+（2）批量、学习率与轮数
+B_{\mathrm{default}} = 128,\quad \eta = 10^{-3},\quad E = 10
+
+说明：这里用E表示总轮数，避免与2.3的输入构造函数T混淆。
+
+（3）训练与验证样本数
+N_{\mathrm{train}} = 54000,\quad N_{\mathrm{val}} = 6000
+
+（4）每轮批次数
+N_{\mathrm{batches}} = \left\lceil\frac{54000}{128}\right\rceil = 422
+
+（5）随机种子
+s_{\mathrm{global}} = 42,\quad s_{\mathrm{train}} = 142,\quad s_{\mathrm{val}} = 242
+
+（6）当前实现的最佳验证轮次选择（补充展开）
+e^{*} = \arg\min_{e\in\{1,\ldots,10\}}L_{\mathrm{val}}^{(e)}
+
+（7）本次三组权重对应轮次
+ e_{\mathrm{AE}}^{*} = e_{\mathrm{DAE}}^{*} = e_{\mathrm{Masked\ AE}}^{*} = 10
+
+说明：这是当前实现及本次实际结果的表达。方案要求第10轮最终权重，本次两者一致，不应据此声称未来每次运行的最优轮次都为10。
+
+3.4.1 图像重建评价指标
+
+（1）单幅图像的全图MSE（补充展开正文定义）
+\mathrm{MSE}_{\mathrm{full}} = \frac{1}{CHW}\sum_{c=1}^{C}\sum_{h=1}^{H}\sum_{w=1}^{W}(\hat{x}_{chw}-x_{chw})^{2}
+
+（2）单幅图像的掩码区域MSE
+\mathrm{MSE}_{\mathrm{mask}} = \frac{\sum_{c=1}^{C}\sum_{h=1}^{H}\sum_{w=1}^{W}M_{chw}(\hat{x}_{chw}-x_{chw})^{2}}{\sum_{c=1}^{C}\sum_{h=1}^{H}\sum_{w=1}^{W}M_{chw}}
+
+（3）像素评价范围
+x_{chw},\hat{x}_{chw} \in [0,1]
+
+说明：公式（2）假定至少一个像素被遮挡，本次固定40%配置满足此条件。批量计算可使用2.3.1与2.3.3的完整形式。PSNR、SSIM未在本次报告中计算，因此这里不添加其公式。
+
+4.1 自监督预训练结果与收敛性分析（成员二部分）
+
+正文没有新增模型公式。以下是“每轮按样本数加权汇总”的展开，可选用。
+
+（1）每轮日志损失
+\overline{L} = \frac{\sum_{j=1}^{K}n_j L_j}{\sum_{j=1}^{K}n_j}
+
+说明：K为当前训练或验证加载器的批次数，n_j为第j批实际样本数，L_j为该批平均损失。训练阶段各批使用更新过程中的参数，验证阶段使用轮末固定参数。
+
+（2）本次固定掩码的训练、验证实际比例
+r_{\mathrm{train}} = r_{\mathrm{val}} = \frac{20}{49}
+
+本节收敛表中的小数以及耗时数值建议保留为普通表格，不必转换为独立公式。
+
+4.2 不同模型的图像重建结果分析
+
+本节无新的数学公式。文中的标签比例和Accuracy数值可保留为普通正文。如需在公式区域显示百分数，可复制以下内容：
+
+（1）两种标签比例
+1\%,\quad 10\%
+
+（2）10%标签下的Accuracy，依次为AE、DAE、Masked AE
+84.84\%,\quad 83.14\%,\quad 84.29\%
+
+（3）1%标签下的Accuracy，依次为AE、DAE、Masked AE
+79.62\%,\quad 78.42\%,\quad 80.24\%
+
+6.2.2 成员2：重建式自监督学习模型
+
+本节为贡献说明，无数学公式。
+
+常用行内符号（按需要单独复制）
+原图：
+x
+重建图像：
+\hat{x}
+受扰动输入：
+\tilde{x}
+编码器：
+f_{\theta}
+解码器：
+g_{\phi}
+编码器参数：
+\theta
+解码器参数：
+\phi
+高斯噪声：
+\varepsilon
+噪声标准差：
+\sigma
+掩码：
+M
+逐元素乘法：
+\odot
+近似等于：
+\approx
+
